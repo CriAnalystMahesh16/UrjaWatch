@@ -83,6 +83,13 @@ class UrjaWatchEngine:
                         )
                     )
                 else:
+                    existing.name = profile.name
+                    existing.site_type = profile.site_type
+                    existing.location = profile.location
+                    existing.capacity_kw = profile.capacity_kw
+                    existing.tariff_inr = profile.tariff_inr
+                    existing.technician_name = profile.technician_name
+                    existing.technician_phone = profile.technician_phone
                     existing.status = "healthy"
                     existing.active_fault_type = None
 

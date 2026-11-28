@@ -40,7 +40,7 @@ SCENARIO_SCRIPTS = {
         "At the top, live KPIs track energy lost, CO2 avoided using a configurable zero point seven one emission factor, open faults, and accessible dark and light themes.",
     ],
     "02_hybrid_anomaly_detection": [
-        "To test anomaly detection on demand, we inject an inverter trip on Pune Commercial Rooftop Solar.",
+        "To test anomaly detection on demand, we inject an inverter trip on Demo Rooftop Solar Site A.",
         "Our hybrid detector combines three consecutive residual breaches over fifteen percent with scikit-learn Isolation Forest scoring, pinning exact fault start time with zero false alarms.",
     ],
     "03_ai_diagnosis_bilingual": [
@@ -354,11 +354,11 @@ def main() -> None:
                 r.play_cue(
                     1,
                     lambda: (
-                        page.get_by_role("button", name="Nashik Utility Solar Plant").click(),
+                        page.get_by_role("button", name="Demo Utility Solar Plant (Site B)").click(),
                         page.wait_for_timeout(1200),
-                        page.get_by_role("button", name="Bengaluru Fast EV Hub").click(),
+                        page.get_by_role("button", name="Demo Fast EV Hub (Site C)").click(),
                         page.wait_for_timeout(1200),
-                        page.get_by_role("button", name="Pune Commercial Rooftop Solar").click(),
+                        page.get_by_role("button", name="Demo Rooftop Solar (Site A)").click(),
                     ),
                 )
                 r.play_cue(

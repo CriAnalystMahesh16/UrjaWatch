@@ -126,7 +126,7 @@ UrjaWatch ships with a multi-stage [`Dockerfile`](Dockerfile) that builds `front
 
 ## 2-Minute Live Demo Script
 
-1. Observe all 4 sites (`Pune Commercial Rooftop Solar`, `Nashik Utility Solar Plant`, `Bengaluru Fast EV Hub`, `Jaipur Solar+BESS Microgrid`) streaming live 1-minute ticks at 60× speed (1 tick/sec).
-2. In the **Inject Fault Demo Panel**, pick `Pune Commercial Rooftop Solar` → `Inverter Trip` and click **Inject Fault** (or call `POST /inject {"site": "rooftop_solar", "type": "inverter_trip"}`).
+1. Observe all 4 simulated sites (`Demo Rooftop Solar (Site A)`, `Demo Utility Solar Plant (Site B)`, `Demo Fast EV Hub (Site C)`, `Demo Solar+BESS Microgrid (Site D)`) streaming live 1-minute ticks at 60× speed (1 tick/sec) using synthetic dummy profiles.
+2. In the **Inject Fault Demo Panel**, pick `Demo Rooftop Solar (Site A)` → `Inverter Trip` and click **Inject Fault** (or call `POST /inject {"site": "rooftop_solar", "type": "inverter_trip"}`).
 3. Within ~3 ticks (~3s), watch the Actual curve diverge from Expected, Isolation Forest + threshold trigger, **Fault→Ticket latency badge** update, **Fault Diagnosis Card** render root cause + fix steps, toggle **EN / हिंदी**, and see the **Mock WhatsApp / SMS** toast fire.
 4. Click **Apply Technician Fix & Verify** (or `POST /recover`), wait ~3 ticks for output to recover above 92%, and confirm the ticket status automatically flips to **Verified Resolved** in the Tickets Table and Live Pipeline Timeline.
