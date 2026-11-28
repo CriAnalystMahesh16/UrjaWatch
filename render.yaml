@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: urjawatch
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: EMISSION_FACTOR
+        value: "0.71"
+      - key: SIM_SPEED_MULTIPLIER
+        value: "60"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false

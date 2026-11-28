@@ -1,0 +1,10 @@
+.git/
+.venv/
+.pytest_cache/
+__pycache__/
+*.db
+.env
+frontend/node_modules/
+frontend/dist/
+docs/videos/
+docs/demo.mp4

@@ -94,3 +94,26 @@ def test_full_engine_inject_detect_ticket_recover_loop(tmp_path):
     assert len(verified) == 1
     assert verified[0]["status"] == "verified_resolved"
     assert verified[0]["verified_at"] is not None
+
+
+def test_input_validation_and_health_route():
+    import pytest
+    from pydantic import ValidationError
+
+    from backend.main import FRONTEND_DIST, health, serve_spa_root
+    from backend.models import InjectRequest
+
+    with pytest.raises(ValidationError):
+        InjectRequest(site="unknown_site", type="inverter_trip")
+    with pytest.raises(ValidationError):
+        InjectRequest(site="rooftop_solar", type="bad_fault")
+
+    h = health()
+    assert h["status"] == "ok"
+    assert h["emission_factor"] >= 0
+
+    root_resp = serve_spa_root()
+    if (FRONTEND_DIST / "index.html").is_file():
+        assert hasattr(root_resp, "path")
+    else:
+        assert root_resp["service"] == "UrjaWatch API"
