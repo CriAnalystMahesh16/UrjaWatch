@@ -20,7 +20,10 @@ import { FaultDiagnosisCard } from './components/FaultDiagnosisCard';
 import { KpiRow } from './components/KpiRow';
 import { TelemetryChart } from './components/TelemetryChart';
 import { TicketsTable } from './components/TicketsTable';
+import { ClientDemoEngine } from './demoFallback';
 import { AlertItem, DashboardSnapshot, FaultType, SiteId, Ticket } from './types';
+
+const API_BASE = ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE || '').replace(/\/$/, '');
 
 const FAULT_OPTIONS: { value: FaultType; label: string; hint: string }[] = [
   { value: 'inverter_trip', label: 'Inverter Trip', hint: '95-100% output loss, DC/grid trip' },
@@ -46,7 +49,9 @@ export default function App() {
   const [dashboard, setDashboard] = useState<DashboardSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [wsState, setWsState] = useState<'connecting' | 'connected' | 'reconnecting'>('connecting');
+  const [wsState, setWsState] = useState<'connecting' | 'connected' | 'reconnecting' | 'demo'>('connecting');
+  const [backendMode, setBackendMode] = useState<'unknown' | 'live' | 'demo'>('unknown');
+  const demoEngineRef = useRef<ClientDemoEngine | null>(null);
   const [isDark, setIsDark] = useState(true);
 
   const [selectedSiteId, setSelectedSiteId] = useState<SiteId>('rooftop_solar');
@@ -88,13 +93,31 @@ export default function App() {
 
   const fetchSnapshot = useCallback(async () => {
     try {
-      const res = await fetch('/api/dashboard');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await fetch(`${API_BASE}/api/dashboard`);
+      const ctype = res.headers.get('content-type') || '';
+      if (!res.ok || !ctype.includes('application/json')) {
+        throw new Error(`No JSON API (${res.status})`);
+      }
       const data: DashboardSnapshot = await res.json();
       setDashboard(data);
+      setBackendMode('live');
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to connect to UrjaWatch backend');
+      const isHostedStatic =
+        window.location.hostname.endsWith('.web.app') ||
+        window.location.hostname.endsWith('.firebaseapp.com') ||
+        !API_BASE;
+      if (isHostedStatic && (window.location.hostname.endsWith('.web.app') || window.location.hostname.endsWith('.firebaseapp.com'))) {
+        if (!demoEngineRef.current) {
+          demoEngineRef.current = new ClientDemoEngine();
+        }
+        setDashboard(demoEngineRef.current.snapshot());
+        setBackendMode('demo');
+        setWsState('demo');
+        setError(null);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to connect to UrjaWatch backend');
+      }
     } finally {
       setLoading(false);
     }
@@ -105,16 +128,33 @@ export default function App() {
   }, [fetchSnapshot]);
 
   useEffect(() => {
+    if (backendMode === 'demo') {
+      if (!demoEngineRef.current) {
+        demoEngineRef.current = new ClientDemoEngine();
+      }
+      setWsState('demo');
+      const timer = window.setInterval(() => {
+        if (!demoEngineRef.current) return;
+        const out = demoEngineRef.current.step();
+        setDashboard(out.dashboard);
+        if (out.new_alerts.length > 0) pushToasts(out.new_alerts);
+        if (out.new_tickets.length > 0) setSelectedTicketId(out.new_tickets[0].id);
+      }, 1000);
+      return () => window.clearInterval(timer);
+    }
+    if (backendMode !== 'live') return;
+
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
     let disposed = false;
 
     const connect = () => {
       if (disposed) return;
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${proto}//${window.location.host}/ws`;
+      const wsUrl = API_BASE
+        ? `${API_BASE.replace(/^http/, 'ws')}/ws`
+        : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
       setWsState('connecting');
-      ws = new WebSocket(url);
+      ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
         setWsState('connected');
@@ -158,20 +198,25 @@ export default function App() {
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       ws?.close();
     };
-  }, [pushToasts]);
+  }, [backendMode, pushToasts]);
 
   const handleInjectFault = async () => {
     setInjecting(true);
     setActionBanner(null);
     try {
-      const res = await fetch('/inject', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ site: injectSite, type: injectFaultType }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail || `Failed (${res.status})`);
+      if (backendMode === 'demo' && demoEngineRef.current) {
+        demoEngineRef.current.injectFault(injectSite, injectFaultType);
+        setDashboard(demoEngineRef.current.snapshot());
+      } else {
+        const res = await fetch(`${API_BASE}/inject`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ site: injectSite, type: injectFaultType }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.detail || `Failed (${res.status})`);
+        }
       }
       setSelectedSiteId(injectSite);
       setActionBanner(
@@ -188,14 +233,19 @@ export default function App() {
     setRecoveringSite(siteId);
     setActionBanner(null);
     try {
-      const res = await fetch('/recover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ site: siteId }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail || `Recovery failed (${res.status})`);
+      if (backendMode === 'demo' && demoEngineRef.current) {
+        demoEngineRef.current.triggerRecovery(siteId as SiteId);
+        setDashboard(demoEngineRef.current.snapshot());
+      } else {
+        const res = await fetch(`${API_BASE}/recover`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ site: siteId }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.detail || `Recovery failed (${res.status})`);
+        }
       }
       setActionBanner(
         `Technician fix applied on ${siteId} — verifying output recovery over 3 healthy ticks...`,
@@ -294,11 +344,25 @@ export default function App() {
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium border ${
                 wsState === 'connected'
                   ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                  : wsState === 'demo'
+                  ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
                   : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
               }`}
             >
-              {wsState === 'connected' ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-              <span>{wsState === 'connected' ? 'WS Connected' : 'Reconnecting'}</span>
+              {wsState === 'connected' ? (
+                <Wifi className="h-3.5 w-3.5" />
+              ) : wsState === 'demo' ? (
+                <Cpu className="h-3.5 w-3.5" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {wsState === 'connected'
+                  ? 'WS Connected'
+                  : wsState === 'demo'
+                  ? 'Static Demo Mode'
+                  : 'Reconnecting'}
+              </span>
             </div>
 
             <button

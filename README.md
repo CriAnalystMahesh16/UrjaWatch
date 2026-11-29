@@ -98,9 +98,16 @@ UrjaWatch/
    - **Windows PowerShell:** `./run.ps1`
 4. Open `http://127.0.0.1:5173`.
 
-## Production Deployment
+## Live Demo & Production Deployment
 
-UrjaWatch ships with a multi-stage [`Dockerfile`](Dockerfile) that builds `frontend/dist` and serves both the React SPA and FastAPI/WebSocket backend from a single process:
+- **Live Firebase Hosting URL:** https://urjawatch-demo-2026.web.app (`firebase.json` + `.firebaserc`, running the interactive client-side `Static Demo Mode` fallback on the free Spark plan when no remote Python API is attached via `VITE_API_BASE`)
+- **Redeploy to Firebase Hosting:**
+  ```bash
+  cd frontend && npm run build && cd ..
+  npx -y firebase-tools@latest deploy --only hosting
+  ```
+
+UrjaWatch also ships with a multi-stage [`Dockerfile`](Dockerfile) that builds `frontend/dist` and serves both the React SPA and FastAPI/WebSocket backend from a single process:
 
 - **Single-process local production server:**
   ```bash
